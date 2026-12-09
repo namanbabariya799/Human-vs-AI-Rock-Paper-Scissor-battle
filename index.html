@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Human–AI RPS Battle</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Human–AI Rock-Paper-Scissors Battle</h1>
+      <p class="sub">Can you out-think an adaptive opponent that learns your patterns in real time?</p>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="play" role="tab">Play</button>
+      <button class="tab" data-tab="analytics" role="tab">Analytics</button>
+      <button class="tab" data-tab="experiments" role="tab">Experiments</button>
+      <button class="tab" data-tab="about" role="tab">How it works</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============================== PLAY ============================== -->
+    <section id="tab-play" class="panel active">
+      <div class="play-grid">
+        <div class="card arena-card">
+          <div class="controls-row">
+            <label id="opponent-control">Opponent
+              <select id="agent-select"></select>
+            </label>
+            <label>Match
+              <select id="mode-select">
+                <option value="0">Endless</option>
+                <option value="5">First to 5</option>
+                <option value="10" selected>First to 10</option>
+                <option value="25">First to 25</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <label id="target-label" hidden>First to
+              <input id="target-input" type="number" value="10" min="1" max="999" step="1" aria-label="Wins needed to take the match" /> wins
+            </label>
+            <button id="new-match" class="ghost">New match <kbd>N</kbd></button>
+          </div>
+          <p id="agent-desc" class="muted small"></p>
+
+          <div class="switch-row">
+            <div class="input-switch" role="radiogroup" aria-label="AI difficulty">
+              <button class="diff active" data-diff="easy" role="radio" aria-checked="true" title="The AI chooses from completed rounds">Easy</button>
+              <button class="diff" data-diff="medium" role="radio" aria-checked="false" title="The AI follows the selected opponent’s full strategy" hidden>Medium</button>
+              <button class="diff" data-diff="hard" role="radio" aria-checked="false">Hard</button>
+            </div>
+            <div class="input-switch" role="radiogroup" aria-label="How you play">
+              <button class="seg active" data-input="buttons" role="radio" aria-checked="true">🖱️ Buttons</button>
+              <button class="seg" data-input="camera" role="radio" aria-checked="false">📷 Live camera</button>
+            </div>
+          </div>
+
+          <div id="live" class="live" hidden>
+            <div id="cam" class="cam">
+              <video id="cam-video" playsinline muted></video>
+              <canvas id="cam-overlay"></canvas>
+              <div id="countdown" class="countdown"></div>
+              <div id="cam-status" class="cam-status">Camera off</div>
+            </div>
+            <div class="live-controls">
+              <div class="seen">Vision agent sees: <strong id="cam-seen">—</strong></div>
+              <button id="live-go" disabled>▶ Play round <kbd>Space</kbd></button>
+              <label class="check"><input type="checkbox" id="live-auto" checked /> Auto-play next round</label>
+            </div>
+            <p class="muted small">Show your gesture on “Shoot!”</p>
+          </div>
+
+          <div class="scoreboard">
+            <div class="score human"><span class="label">You</span><span id="score-h" class="num">0</span></div>
+            <div class="score draw"><span class="label">Draws</span><span id="score-d" class="num">0</span></div>
+            <div class="score ai"><span class="label">AI</span><span id="score-a" class="num">0</span></div>
+          </div>
+
+          <div class="arena">
+            <div class="side">
+              <div class="who">You</div>
+              <div id="hand-h" class="hand">❔</div>
+            </div>
+            <div class="vs">VS</div>
+            <div class="side">
+              <div class="who">AI</div>
+              <div id="hand-a" class="hand flip">❔</div>
+            </div>
+          </div>
+
+          <div id="result" class="result">Choose your move</div>
+          <div id="round-info" class="muted small center">Round 1</div>
+
+          <div id="timed-controls" class="timed-controls center" hidden>
+            <button id="timed-go" aria-keyshortcuts="Space"><span id="timed-go-label">Play match</span> <kbd>Space</kbd></button>
+            <div class="timed-window" aria-hidden="true"><span id="timed-bar"></span></div>
+          </div>
+
+          <div class="moves" id="moves">
+            <button class="move" data-move="R" aria-keyshortcuts="R 1"><span class="e">✊</span>Rock <kbd>R</kbd></button>
+            <button class="move" data-move="P" aria-keyshortcuts="P 2"><span class="e">✋</span>Paper <kbd>P</kbd></button>
+            <button class="move" data-move="S" aria-keyshortcuts="S 3"><span class="e">✌️</span>Scissors <kbd>S</kbd></button>
+          </div>
+
+          <div class="decision-status small">
+            <div id="decision-summary"><strong>Easy</strong> — the AI follows the selected opponent’s full strategy.</div>
+            <div id="decision-status" class="muted"></div>
+          </div>
+        </div>
+
+        <div class="card mind-card">
+          <h2>Inside the AI's mind</h2>
+          <p class="muted small">Revealed after each round.</p>
+          <div id="mind-strategy" class="mind-strategy">No rounds played yet.</div>
+          <div class="dist" id="mind-dist"></div>
+          <h3 id="mind-board-title">Strategy leaderboard</h3>
+          <ol id="mind-board" class="board"></ol>
+          <h3>Recent rounds</h3>
+          <div id="recent" class="recent"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== ANALYTICS ============================== -->
+    <section id="tab-analytics" class="panel">
+      <div class="kpis">
+        <div class="kpi"><span class="label">Rounds</span><span id="k-rounds" class="num">0</span></div>
+        <div class="kpi"><span class="label">AI win rate</span><span id="k-aiwin" class="num">–</span></div>
+        <div class="kpi"><span class="label">Your win rate</span><span id="k-hwin" class="num">–</span></div>
+        <div class="kpi"><span class="label">AI prediction accuracy</span><span id="k-pred" class="num">–</span></div>
+        <div class="kpi"><span class="label">Your randomness (entropy)</span><span id="k-entropy" class="num">–</span></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Win rate over time</h2>
+          <div class="legend"><span class="sw sw-ai"></span>AI <span class="sw sw-h"></span>You <span class="sw sw-ref"></span>33.3% (random chance)</div>
+        </div>
+        <canvas id="chart" height="260"></canvas>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <h2>Your move distribution</h2>
+          <div id="move-dist" class="dist"></div>
+        </div>
+        <div class="card">
+          <h2>Your transitions (what you play next)</h2>
+          <table class="matrix" id="transitions"></table>
+          <p class="muted small">Rows: your previous move. Columns: your next move. Strong cells are patterns the AI can exploit.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Round log</h2>
+          <button id="export-csv" class="ghost">Export CSV</button>
+        </div>
+        <div class="table-wrap"><table class="log" id="log"></table></div>
+      </div>
+    </section>
+
+    <!-- ============================== EXPERIMENTS ============================== -->
+    <section id="tab-experiments" class="panel">
+      <div class="card">
+        <h2>Agent vs. scripted-player benchmark</h2>
+        <p class="muted">Every AI agent plays every simulated player. Cells show the AI's <strong>win rate</strong> (draws and losses on hover). Random play wins ~33%, so anything well above that means the agent exploited the player's pattern.</p>
+        <div class="controls-row">
+          <label>Rounds per game <input id="exp-rounds" type="number" value="300" min="20" max="2000" step="10" /></label>
+          <label>Runs (averaged) <input id="exp-runs" type="number" value="3" min="1" max="20" /></label>
+          <button id="exp-run">Run experiment</button>
+          <button id="exp-export" class="ghost" disabled>Export CSV</button>
+        </div>
+        <div class="progress"><div id="exp-bar"></div></div>
+        <div class="table-wrap"><table class="exp" id="exp-table"></table></div>
+      </div>
+    </section>
+
+    <!-- ============================== ABOUT ============================== -->
+    <section id="tab-about" class="panel">
+      <div class="card prose">
+        <h2>How the AI works</h2>
+        <p>Rock-Paper-Scissors has no winning strategy in theory: playing each move with probability ⅓ (the <strong>Nash equilibrium</strong>) guarantees an expected draw. But humans are bad at being random — we repeat favourites, avoid streaks, and react to wins and losses. The prediction strategies use those patterns from completed rounds to predict your next move.</p>
+        <h3>1. Predictors (modelling the human)</h3>
+        <ul id="about-predictors"></ul>
+        <h3>2. Decision (best response)</h3>
+        <p>Each predictor gives a probability distribution over your next move. The AI picks the move that maximises its expected payoff against that distribution.</p>
+        <h3>3. Second-guessing (meta-strategies)</h3>
+        <p>A clever human may anticipate the counter. So for every predictor the ensemble also considers playing the move that beats the counter-to-the-counter ("second-guess") and one level deeper ("triple-guess") — the idea behind the classic <em>Iocaine Powder</em> RPS bot.</p>
+        <h3>4. Online strategy selection</h3>
+        <p>All 18 strategies are scored every round on how they <em>would</em> have done (+1 win, 0 draw, −1 loss), with exponential decay (γ = 0.97) so the AI adapts quickly when you change style. The highest-scoring strategy is played. If none has a positive score, the AI falls back to pure random play; this is a safeguard, not a guarantee against exploitation.</p>
+        <h3>5. Live camera play</h3>
+        <p>In <em>Live camera</em> mode, MediaPipe reads your gesture on “Shoot!” Both moves appear together. Fist means rock, open palm means paper, and two fingers mean scissors. Video stays in your browser.</p>
+        <h3>6. Difficulty modes</h3>
+        <p><strong>Button play</strong> offers Easy and Hard. Easy uses the selected opponent’s full strategy. <strong>Live camera</strong> offers Easy, Medium, and Hard. Camera Easy swaps prediction-based moves for random moves half the time. Camera Medium uses the full strategy.</p>
+        <p>In <strong>Easy</strong> and <strong>Medium</strong>, the camera captures a fresh frame after “Shoot!” appears. In camera <strong>Hard</strong>, the AI reads your gesture on “Shoot!” and plays the winning counter.</p>
+        <p>In button <strong>Hard</strong>, press Space or Play match once to start. Rounds continue automatically until the match ends or you pause. Choose within one second of “Shoot!” The Meta-Ensemble locks its move at the cue. On a timeout your move defaults to Rock and the AI wins with Paper.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted small">Graduate Seminar Project · Human–AI Rock-Paper-Scissors Battle</footer>
+
+  <script src="js/agents.js"></script>
+  <script src="js/simulate.js"></script>
+  <script src="js/vision.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
